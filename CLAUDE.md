@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Context for Claude Code (and for people) working on this repository. Read this before changing the math.
+My business rules, definitions and assumptions for this tool. Claude Code reads this file before it changes anything, so the code follows these definitions; people can read it as the tool's documentation. If the math and this file ever disagree, this file is the intent and the code is the bug. — Nola
 
 ## What this tool is for
 

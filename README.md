@@ -2,7 +2,24 @@
 
 **A what-if tool for seasonal demand planning.** When retailer orders come in above forecast, how much should we fill, and what does that do to the rest of the season?
 
-Built with **Claude Code** as a case study. All data is fictional: "Evergrove Outdoor" is a made-up outdoor storage brand, and no real company's data is used.
+Designed by Nola Bailey and built with **Claude Code** as a case study. All data is fictional: "Evergrove Outdoor" is a made-up outdoor storage brand, and no real company's data is used.
+
+## How I built this
+
+**I designed it, Claude Code built it, and I validated it.**
+
+The idea comes from a real situation from my seasonal supply chain work. Orders came in well over forecast. We had to decide whether to fill above plan, knowing the season would end early. Marketing then asked to start the next season early, but that season's supply wasn't in yet. This tool is the version of that analysis I wish we'd had: rebuilt from scratch on made-up data, with no employer information.
+
+**What I decided**
+- **The problem and the question:** given a fill % over forecast, when does the season end, what weekly rate keeps the planned season length, and what happens to the next season.
+- **The business rules:** these live in [`CLAUDE.md`](CLAUDE.md). That's the context Claude Code works from, so the code follows my definitions (what fill % means, what counts as covering the season, measuring accuracy against orders, not shipments).
+- **The storyline and numbers:** an unplanned big-box promo, a July 4th promo at risk, and fall supply landing week 18. I asked for realistic, non-round numbers instead of a simple 100,000-unit example.
+- **The "highest safe fill %"** as the answer stakeholders actually need, and **buyer priorities** (key-account minimums, maximizing OTIF, fair share), because in real life the question is also *who* gets the product.
+- **Judgment, not just math:** a contrast SKU where orders are up but shoppers aren't, so the right call is *not* to overfill.
+- **What to cut:** I kept data care and an S&OP decision log. I left a product-transition feature for "next steps" so the core story stays clear. I kept Power BI as an export rather than the main tool (no Windows access to test it).
+- **How to check results:** hand-calculated test cases the math has to pass, and an automatic check that every number in Claude's brief matches the model.
+
+**What Claude Code did:** wrote the Python, the Streamlit pages, the mock data and the tests from a written plan I approved. It also proposed options (like the dollars-at-risk view and the promo lift split), and I chose which to keep. Claude Haiku 5.5 runs inside the app to write the plain-English brief and chat answers. Python does every calculation.
 
 ## The problem
 
@@ -62,7 +79,7 @@ The business rules, formulas and assumptions are in [`CLAUDE.md`](CLAUDE.md). Th
 ## How results are checked
 
 - **Hand-calculated tests** (`tests/`, run with `pytest`): every formula is checked against numbers worked out on paper first. For example: plan 100,000 over 10 weeks, and week 1 ships 20,000, so supply runs out after week 9, and the remaining weeks need 80,000 ÷ 9 = 8,889 a week. There are also cases for 105% fill, under-filling, the safe-fill finder, MAPE/WAPE/bias, OTIF and every allocation rule.
-- **Writing tests caught an ambiguity:** I had first assumed that under-filling only applied to the promo weeks, but the code applies it to every remaining week. I settled the rule, wrote it into `CLAUDE.md`, and fixed the test.
+- **Writing tests caught an ambiguity:** the first hand-calculated test assumed under-filling only applied to the promo weeks, but the code applied it to every remaining week. The rule was settled (fill % caps every remaining week), written into `CLAUDE.md`, and the test was corrected.
 - **Story tests** (`tests/test_story.py`) pin the demo numbers (118% orders, 107% safe fill, runout in week 14) and check that inventory reconciles (DC stock = received − shipped).
 - **AI output check:** every number and date in Claude's brief is pulled out and matched against the values Python computed. The brief shows **Verified**, or names the numbers that don't match.
 - **Click-through test** of every page in a headless browser.
