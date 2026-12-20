@@ -68,7 +68,10 @@ def sku_measures(b: SkuBundle) -> dict:
         "otif": m.otif(otif_df),
         "weeks_of_supply": m.weeks_of_supply(on_hand + inbound_left, upcoming),
         "dc_on_hand": on_hand,
-        "sell_through": m.sell_through(b.pos.units_sold, past.qty_shipped.fillna(0)),
+        # units sold / units the retailer had available (its opening store stock + what we shipped)
+        "sell_through": m.sell_through(
+            b.pos.units_sold, [b.pos.units_sold.sum() + b.pos[b.pos.week == k].store_on_hand.sum()]
+        ) if k > 0 else float("nan"),
     }
 
 

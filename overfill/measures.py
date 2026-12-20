@@ -67,9 +67,9 @@ def weeks_of_supply(on_hand: float, upcoming_forecast: Sequence[float]) -> float
     return weeks
 
 
-def sell_through(pos_units: Sequence[float], shipped_units: Sequence[float]) -> float:
-    """Retailer sell-through: consumer (POS) units sold / units we shipped to the retailer."""
-    total = sum(shipped_units)
+def sell_through(pos_units: Sequence[float], available_units: Sequence[float]) -> float:
+    """Retailer sell-through: consumer (POS) units sold / units the retailer had available to sell."""
+    total = sum(available_units)
     return sum(pos_units) / total if total > 0 else float("nan")
 
 

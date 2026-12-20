@@ -17,11 +17,12 @@ from .. import config
 SEED = 2027
 
 RETAILERS = [
-    # name, channel, share of SKU volume, number of order lines (DCs) per week
-    ("Northstar Home", "Big box", 0.46, 5),
-    ("Lakeside Hardware Co-op", "Hardware co-op", 0.22, 3),
-    ("Trailhead Direct", "E-commerce", 0.18, 2),
-    ("Pine & Porch Garden", "Garden center", 0.14, 2),
+    # name, channel, share of SKU volume, order lines (DCs / fulfillment nodes) per week,
+    # OTIF compliance fine (% of the value of each order line not shipped on time and in full)
+    ("Northstar Home", "Big box", 0.46, 5, 0.03),
+    ("Lakeside Hardware Co-op", "Hardware co-op", 0.22, 3, 0.0),
+    ("Trailhead Direct", "E-commerce", 0.18, 4, 0.02),
+    ("Pine & Porch Garden", "Garden center", 0.14, 2, 0.0),
 ]
 RETAILER_NAMES = [r[0] for r in RETAILERS]
 KEY_ACCOUNT = "Northstar Home"
@@ -35,6 +36,8 @@ class SkuSpec:
     shape: tuple[float, ...]  # relative weekly plan, 16 weeks
     scale: float  # units per shape point
     supply: int  # total season supply (units)
+    unit_price: float  # wholesale price to retailers ($)
+    unit_cost: float  # landed cost ($)
     story: str  # what the demo uses this SKU to show
 
 
@@ -44,17 +47,17 @@ _PATIO = (5.0, 6.2, 7.5, 8.8, 10.1, 11.2, 12.0, 12.6, 13.1, 13.8, 14.6, 15.2, 11
 _GARDEN = (6.5, 8.4, 10.6, 12.8, 14.1, 14.6, 14.2, 13.3, 12.0, 10.6, 9.5, 8.7, 7.1, 5.9, 5.0, 4.6)
 
 SKUS = [
-    SkuSpec("EG-DB150", "150-Gal Resin Deck Box", "Deck boxes", _PATIO, 1096.0, 186_400,
+    SkuSpec("EG-DB150", "150-Gal Resin Deck Box", "Deck boxes", _PATIO, 1096.0, 186_400, 89.0, 52.0,
             "Hero SKU: unplanned big-box promo pushes orders ~18% over forecast; consumer sales are up too."),
-    SkuSpec("EG-SH64", "6x4 Resin Storage Shed", "Sheds", _PATIO, 310.0, 52_180,
+    SkuSpec("EG-SH64", "6x4 Resin Storage Shed", "Sheds", _PATIO, 310.0, 52_180, 329.0, 214.0,
             "Contrast SKU: big-box orders are up, but consumer sales are flat (retailer stocking up)."),
-    SkuSpec("EG-DB70", "70-Gal Deck Box", "Deck boxes", _PATIO, 640.0, 109_650,
+    SkuSpec("EG-DB70", "70-Gal Deck Box", "Deck boxes", _PATIO, 640.0, 109_650, 59.0, 34.0,
             "On track."),
-    SkuSpec("EG-BN2", "2-Seat Storage Bench", "Benches", _PATIO, 270.0, 46_050,
+    SkuSpec("EG-BN2", "2-Seat Storage Bench", "Benches", _PATIO, 270.0, 46_050, 119.0, 71.0,
             "Demand running below plan (excess risk)."),
-    SkuSpec("EG-CC80", "80-Qt Rolling Patio Cooler", "Coolers", _PATIO, 420.0, 71_320,
+    SkuSpec("EG-CC80", "80-Qt Rolling Patio Cooler", "Coolers", _PATIO, 420.0, 71_320, 69.0, 41.0,
             "Slightly above plan, within normal range."),
-    SkuSpec("EG-PL3", "Raised Garden Planter", "Garden", _GARDEN, 380.0, 62_940,
+    SkuSpec("EG-PL3", "Raised Garden Planter", "Garden", _GARDEN, 380.0, 62_940, 45.0, 24.0,
             "Early-peaking garden curve, on track."),
 ]
 SKU_BY_ID = {s.sku: s for s in SKUS}
@@ -120,7 +123,7 @@ def truth_order_lines(sku: str, week: int) -> list[dict]:
     f = season_forecast(spec)[week]
     rng = np.random.default_rng(_seed(sku, week, "orders"))
     lines = []
-    for name, _channel, share, n in RETAILERS:
+    for name, _channel, share, n, _fine in RETAILERS:
         retailer_qty = f * share * order_multiplier(sku, name, week) * rng.uniform(0.98, 1.02)
         for i, wt in enumerate(dc_weights(sku, name, n), start=1):
             lead = int(rng.integers(2, 5))
@@ -155,7 +158,7 @@ def truth_pos(sku: str, week: int) -> list[dict]:
             "week": week,
             "units_sold": int(round(plan * share * pos_multiplier(sku, week) * rng.uniform(0.97, 1.03))),
         }
-        for name, _c, share, _n in RETAILERS
+        for name, _c, share, _n, _f in RETAILERS
     ]
 
 

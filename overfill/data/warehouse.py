@@ -24,8 +24,9 @@ from .. import config
 from . import generator as g
 
 SCHEMA = """
-CREATE TABLE dim_sku (sku TEXT PRIMARY KEY, description TEXT, category TEXT, story TEXT);
-CREATE TABLE dim_retailer (retailer TEXT PRIMARY KEY, channel TEXT, volume_share REAL, dc_count INTEGER);
+CREATE TABLE dim_sku (sku TEXT PRIMARY KEY, description TEXT, category TEXT, unit_price REAL, unit_cost REAL, story TEXT);
+CREATE TABLE dim_retailer (retailer TEXT PRIMARY KEY, channel TEXT, volume_share REAL, dc_count INTEGER,
+                           otif_fine_rate REAL);
 CREATE TABLE season_plan (season TEXT, sku TEXT, week INTEGER, week_start TEXT,
                           forecast_units INTEGER, pos_plan_units INTEGER, PRIMARY KEY (season, sku, week));
 CREATE TABLE sap_orders (order_line_id TEXT PRIMARY KEY, sku TEXT, retailer TEXT, ship_to_dc TEXT,
@@ -36,6 +37,9 @@ CREATE TABLE pos_sales (week INTEGER, sku TEXT, retailer TEXT, units_sold INTEGE
 CREATE TABLE inventory_snapshot (week INTEGER, sku TEXT, dc_on_hand INTEGER, PRIMARY KEY (week, sku));
 CREATE TABLE inbound_po (po_number TEXT PRIMARY KEY, sku TEXT, season TEXT, arrival_week INTEGER, qty INTEGER);
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE decision_log (logged_at TEXT, as_of_week INTEGER, sku TEXT, fill_pct REAL, buyer_rules TEXT,
+                           safe_fill_pct REAL, runout TEXT, covers_july4 TEXT, dollars_at_risk REAL,
+                           assumptions TEXT, decided_by TEXT, approved_by TEXT, notes TEXT);
 """
 
 
@@ -70,10 +74,10 @@ class Warehouse:
         with wh.connect() as con:
             con.executescript(SCHEMA)
             con.executemany(
-                "INSERT INTO dim_sku VALUES (?,?,?,?)",
-                [(s.sku, s.description, s.category, s.story) for s in g.SKUS],
+                "INSERT INTO dim_sku VALUES (?,?,?,?,?,?)",
+                [(s.sku, s.description, s.category, s.unit_price, s.unit_cost, s.story) for s in g.SKUS],
             )
-            con.executemany("INSERT INTO dim_retailer VALUES (?,?,?,?)", g.RETAILERS)
+            con.executemany("INSERT INTO dim_retailer VALUES (?,?,?,?,?)", g.RETAILERS)
             for s in g.SKUS:
                 fc = g.season_forecast(s)
                 pp = g.pos_plan(s.sku)
@@ -109,7 +113,9 @@ class Warehouse:
 
     # ---------- weekly cycle ----------
     def advance_week(self, policy: dict) -> int:
-        """Reveal the next week. `policy` maps sku -> (fill_pct, AllocationRules); default 100% fair share.
+        """Reveal the next week. `policy` maps sku -> (fill_pct, AllocationRules).
+
+        SKUs not in `policy` ship at 100% fill, complete order lines first (max_otif), our default practice.
 
         Returns the new current week.
         """
@@ -124,7 +130,7 @@ class Warehouse:
         w = k + 1
         with self.connect() as con:
             for s in g.SKUS:
-                fill, rules = policy.get(s.sku, (1.0, AllocationRules()))
+                fill, rules = policy.get(s.sku, (1.0, AllocationRules("max_otif")))
                 bundle = build_state(self, s.sku)
                 available = run_scenario(bundle.state, fill).weekly.set_index("week").at[w, "shipped"]
                 lines = allocate_week(bundle.lines_by_week[w], available, rules)
