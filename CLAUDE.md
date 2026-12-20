@@ -37,7 +37,7 @@ It also splits short supply across buyers (**allocation priorities**) and flags 
 | Fill rate | units shipped / units ordered | |
 | OTIF | order lines shipped in full and delivered no later than the requested week / all lines | line-level |
 | Weeks of supply | future weeks of forecast covered by DC on-hand + remaining in-season POs | fractional |
-| Sell-through | consumer POS units / units we shipped to retailers | season to date |
+| Sell-through | consumer POS units / units available at the retailer (opening store stock + our shipments) | season to date |
 
 ## Allocation priorities (who gets product when it's short)
 
@@ -47,7 +47,7 @@ Minimum fill rates (for example "Northstar Home at 98%") are honored first, then
 - `max_otif`: complete as many order lines in full as possible, smallest lines first. This maximizes OTIF %, usually at the big account's expense.
 - `priority`: fill buyers completely in a ranked order; buyers not ranked share what is left.
 
-If the minimums need more units than are available, they are scaled down proportionally. The app shows the **minimum fill % your priorities need**, and flags a conflict when that is above the highest safe fill %.
+The default rule is `max_otif` (ship complete order lines first), which is also how the pre-demo weeks were shipped. If the minimums need more units than are available, they are scaled down proportionally. The app shows the **minimum fill % your priorities need**, and flags a conflict when that is above the highest safe fill %.
 
 ## Trend flags
 
@@ -68,7 +68,13 @@ Thresholds live in `overfill/config.py`.
 - **Plain-English priorities** are turned into a structured `AllocationRules` object (validated schema), shown back to the planner to confirm, and only then applied.
 - **Model choice:** a strong model (Claude Opus, in Claude Code) wrote the code. The app uses **Claude Haiku 5.5** (`claude-haiku-5-5`, set in `overfill/config.py`): the in-app tasks are short summaries and simple extraction over numbers we already computed, so a fast, low-cost model fits, at low effort.
 - **Spending guard:** answers are cached per scenario, each browser session gets a limited number of calls, there is a daily cap, and `max_tokens` is small. With no API key, the app still works and uses written templates instead.
+- **Data care:** `ui.ai_context()` is the only thing Claude sees: SKU-level totals and percentages. Never send order lines, order numbers, DC names or retailer volumes.
+- **Output check:** `verify.py` matches every number and date in the brief to the context. A mismatch shows a warning instead of the "verified" badge.
 - The API key comes from Streamlit secrets or the `ANTHROPIC_API_KEY` environment variable. Never commit it.
+
+## Money (fictional)
+
+Prices, costs and OTIF fine rates live in `data/generator.py`. Dollars at risk (rest of season) = lost margin on unfilled orders + OTIF fines (fine rate x value of each line not shipped in full) + leftover stock x cost x 30% + the July 4th promo spend ($120k, deck box only) if supply runs out before week 16. At the demo state, the safe fill % has the lowest total.
 
 ## Data (all fictional)
 
@@ -80,7 +86,7 @@ Thresholds live in `overfill/config.py`.
 - Contrast SKU `EG-SH64` (storage shed): Northstar orders up 40% (store load-in), consumer sales flat, so the flag says don't overfill even though supply could cover about 110%.
 - `tests/test_story.py` pins these numbers. If you change the generator, run it.
 
-Tables (`overfill/data/warehouse.py`): `sap_orders`, `pos_sales`, `inventory_snapshot`, `inbound_po`, `season_plan`, `dim_sku`, `dim_retailer`, `meta`. One connector per source in `overfill/connectors.py`. In production only the connector bodies change.
+Tables (`overfill/data/warehouse.py`): `sap_orders`, `pos_sales`, `inventory_snapshot`, `inbound_po`, `season_plan`, `dim_sku`, `dim_retailer`, `decision_log`, `meta`. One connector per source in `overfill/connectors.py`. In production only the connector bodies change.
 
 ## Code map
 
@@ -90,9 +96,14 @@ Tables (`overfill/data/warehouse.py`): `sap_orders`, `pos_sales`, `inventory_sna
 - `overfill/insights.py`: per-SKU measures, flags, per-retailer outlook
 - `overfill/state.py`: connector data to scenario inputs
 - `overfill/data/`: fictional data generator and SQLite warehouse
+- `overfill/finance.py`: dollars at risk (lost margin, OTIF fines, leftover cost, July 4th promo spend)
+- `overfill/promo.py`: baseline demand vs promo lift
 - `overfill/ai.py`: Claude features, guard, fallbacks
+- `overfill/verify.py`: checks every number and date in Claude's text against Python's results
+- `overfill/decisions.py`: S&OP decision log
 - `overfill/export.py`: Power BI-ready tables
-- `app.py`, `pages/`: Streamlit UI
+- `overfill/ui.py`: shared Streamlit pieces (per-visitor warehouse, sidebar, `compute()`, the AI context)
+- `streamlit_app.py`, `views/`: Streamlit entry point and the four pages
 
 ## Working rules
 
