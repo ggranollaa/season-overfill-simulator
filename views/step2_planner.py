@@ -28,8 +28,8 @@ c[2].metric("July 4th sale", "Covered" if july4_ok else "At risk", f"week of {we
             delta_color="off", delta_arrow="off")
 if r.needed_pct_after_book is not None:
     c[3].metric("Needed rate", f"{r.needed_pct_after_book:.0%}",
-                f"after wk {r.book_end_week}: {r.needed_units_after_book:,.0f}/wk", delta_color="off", delta_arrow="off",
-                help="What we'd need to ship each week after the regular order book to make supply last exactly "
+                f"{r.needed_units_after_book:,.0f} units/wk", delta_color="off", delta_arrow="off",
+                help=f"What we'd need to ship each week after week {r.book_end_week} (the end of the regular order book) to make supply last exactly "
                      "through week 16. Over 100% means spare stock; under 100% means rationing.")
 c[4].metric("Dollars at risk", f"${v.dollars['total_at_risk']/1e6:,.2f}M",
             help="Rest of season: lost margin + OTIF fines + leftover stock cost + July 4th promo spend at risk.")
@@ -76,16 +76,17 @@ with st.expander("Dollar breakdown and more columns"):
 
 st.subheader(f"{v.spec.sku} season-to-date measures")
 m = v.measures
-mc = st.columns(7)
-mc[0].metric("MAPE", f"{m['mape']:.1%}", help="Average of |orders - forecast| / orders, by week.")
-mc[1].metric("WAPE", f"{m['wape']:.1%}", help="Total |orders - forecast| / total orders.")
-mc[2].metric("Bias", f"{m['bias']:+.1%}", help="(Orders - forecast) / forecast. Positive = demand above forecast.")
-mc[3].metric("Fill rate", f"{m['fill_rate']:.1%}", help="Units shipped / units ordered.")
-mc[4].metric("OTIF", f"{m['otif']:.0%}", help="Order lines delivered on time and in full / all lines.")
-mc[5].metric("Weeks of supply", f"{m['weeks_of_supply']:.1f}",
-             help="Future weeks of forecast covered by DC stock plus this season's remaining POs.")
-mc[6].metric("Sell-through", f"{m['sell_through']:.0%}",
-             help="Shopper (POS) units / units the retailer had available (opening stock + our shipments).")
+with st.container(key="measures"):
+    mc = st.columns(7)
+    mc[0].metric("MAPE", f"{m['mape']:.1%}", help="Average of |orders - forecast| / orders, by week.")
+    mc[1].metric("WAPE", f"{m['wape']:.1%}", help="Total |orders - forecast| / total orders.")
+    mc[2].metric("Bias", f"{m['bias']:+.1%}", help="(Orders - forecast) / forecast. Positive = demand above forecast.")
+    mc[3].metric("Fill rate", f"{m['fill_rate']:.1%}", help="Units shipped / units ordered.")
+    mc[4].metric("OTIF", f"{m['otif']:.0%}", help="Order lines delivered on time and in full / all lines.")
+    mc[5].metric("Weeks of supply", f"{m['weeks_of_supply']:.1f}",
+                 help="Future weeks of forecast covered by DC stock plus this season's remaining POs.")
+    mc[6].metric("Sell-through", f"{m['sell_through']:.0%}",
+                 help="Shopper (POS) units / units the retailer had available (opening stock + our shipments).")
 
 with st.expander("Weekly detail"):
     wk = r.weekly
