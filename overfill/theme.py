@@ -55,10 +55,24 @@ h2, h3 {{ font-weight: 600 !important; }}
 
 /* KPI cards: the hero numbers */
 div[data-testid="stMetric"] {{ background: #ffffff; border: 1px solid {BORDER}; border-left: 4px solid {NAVY};
-    border-radius: 8px; padding: 0.7rem 1rem 0.6rem; }}
-div[data-testid="stMetricLabel"] p {{ color: {SLATE}; font-weight: 500; font-size: 0.85rem; }}
+    border-radius: 8px; padding: 0.65rem 0.8rem 0.55rem; }}
+[data-testid="stMetricLabel"] p {{ color: {SLATE}; font-weight: 500; font-size: 0.85rem; }}
 div[data-testid="stMetricValue"] {{ color: {NAVY_DARK}; font-weight: 700; font-size: 1.65rem; }}
-div[data-testid="stMetricValue"] > div, div[data-testid="stMetricDelta"] > div {{ white-space: normal; overflow: visible; }}
+/* card labels and sub-lines wrap at spaces instead of cutting off; the big number never wraps */
+[data-testid="stMetricLabel"] div[data-testid="stMarkdownContainer"],
+[data-testid="stMetricLabel"] div[data-testid="stMarkdownContainer"] p,
+[data-testid="stMetricDelta"], [data-testid="stMetricDelta"] * {{ white-space: normal !important; overflow: visible !important;
+    text-overflow: clip !important; word-break: normal !important; overflow-wrap: normal !important; }}
+
+/* KPI cards in one row are the same height (some have a sub-line, some don't) */
+div[data-testid="stHorizontalBlock"]:has(div[data-testid="stMetric"]) {{ align-items: stretch; }}
+div[data-testid="stHorizontalBlock"]:has(div[data-testid="stMetric"]) > div[data-testid="stColumn"] > div,
+div[data-testid="stHorizontalBlock"]:has(div[data-testid="stMetric"]) div[data-testid="stElementContainer"]:has(div[data-testid="stMetric"]) {{ height: 100%; }}
+div[data-testid="stMetric"] {{ height: 100%; box-sizing: border-box; }}
+
+/* secondary rows of measures (MAPE, WAPE...): same cards, smaller numbers */
+.st-key-measures div[data-testid="stMetricValue"] {{ font-size: 1.3rem; }}
+.st-key-measures div[data-testid="stMetric"] {{ border-left-color: {SLATE}; }}
 
 /* status pills */
 .status-pill {{ display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; border: 1px solid;
