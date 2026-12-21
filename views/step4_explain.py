@@ -3,6 +3,7 @@ import streamlit as st
 
 from overfill import ai, charts, config
 from overfill.ui import next_step, ai_context, compute, sidebar, step_header, warehouse, week_of
+from overfill.scenario import max_order_ratio
 from overfill.verify import check_text, summary
 
 wh = warehouse()
@@ -14,19 +15,29 @@ ctx = ai_context(v)
 step_header(4, "Explain to stakeholders",
             "What do marketing and sales need to know, in plain English?")
 
-july4_ok = r.covers_season or (r.runout_week or 0) >= config.JULY4_PROMO_WEEK
+top = max_order_ratio(v.b.state)
 c = st.columns(3)
-if july4_ok:
-    c[0].markdown(f"### 🟢 July 4th sale covered\nAt **{fill:.0%}** fill, we have product through the "
-                  f"week of {week_of(config.JULY4_PROMO_WEEK)}.")
+if r.covers_season:
+    c[0].markdown(f"### 🟢 Covered through July 4th\nAt **{fill:.0%}** fill, {v.spec.description} lasts the "
+                  f"season with about **{r.leftover_units:,.0f} units** left over.")
+elif r.stockout_week == config.JULY4_PROMO_WEEK and r.runout_week % 1 >= 0.5:
+    c[0].markdown(f"### 🟠 Short late in July 4th week\nAt **{fill:.0%}** fill, {v.spec.description} runs out "
+                  f"during the sale, about **{r.plan_units_uncovered:,.0f} planned units** uncovered.")
 else:
-    c[0].markdown(f"### 🔴 Short for the July 4th sale\nAt **{fill:.0%}** fill, we run out the week of "
-                  f"**{week_of(r.stockout_week)}**.")
-c[1].markdown(f"### Recommended: {v.rec:.0%}\n{v.trend['flag']}: "
-              + ("shoppers are buying more, so fill as much as we safely can." if v.trend["flag"] == "Real demand trend"
-                 else "hold the line on fill."))
+    c[0].markdown(f"### 🔴 Short for the July 4th sale\nAt **{fill:.0%}** fill, {v.spec.description} runs out "
+                  f"the week of **{week_of(r.stockout_week)}**, about **{r.plan_units_uncovered:,.0f} planned "
+                  "units** uncovered.")
+why = {
+    "Real demand trend": "shoppers are buying more, so fill as much as we safely can.",
+    "Retailer stocking up": "orders are up but shoppers aren't buying more, so hold the line on fill.",
+    "Demand below plan": "orders and shopper sales are below plan, so don't overfill and watch for extra stock.",
+}.get(v.trend["flag"], "orders are close to plan, so there's nothing to overfill.")
+c[1].markdown(f"### Recommended: {v.rec:.0%}\n**{v.trend['flag']}:** {why}")
 c[2].markdown(f"### Fall product: week of {week_of(config.NEXT_SUPPLY_WEEK)}\nNext season can't start any "
               "earlier than that.")
+if fill > top + 1e-9:
+    st.info(f"Orders for {v.spec.description} peak at **{top:.0%}** of forecast, so any fill above that ships "
+            f"the same as {top:.0%}. Changing the fill % won't move this page for this SKU.")
 
 st.subheader(f"{v.spec.description}: what we planned to sell vs what we can supply")
 st.plotly_chart(charts.overall(r, fill), use_container_width=True)
