@@ -3,12 +3,12 @@ import json
 
 import streamlit as st
 
-from overfill import config
+from overfill import ai, config
 from overfill.export import MODEL_README, build_tables, to_zip
 from overfill.ui import ai_context, compute, sidebar, step_header, warehouse
 
 wh = warehouse()
-sku, fill, rules = sidebar(wh)
+sku, fill, rules = sidebar(wh, show_fill=False)
 
 step_header(None, "Notes and next steps",
             "How this fits into reporting, how the AI is used safely, and what to watch out for.")
@@ -37,6 +37,8 @@ with tab_pbi:
         st.markdown(MODEL_README)
 
 with tab_ai:
+    status = (f"Claude is connected, {ai.calls_left()} AI calls left this session." if ai.ai_available()
+              else "no Claude API key is set, so AI text uses built-in templates.")
     st.markdown(f"""
 **Python does every calculation. Claude explains the results.**
 
@@ -53,6 +55,8 @@ computed, so a fast, low-cost model fits.
 **Spending guard:** cached answers, {config.AI_CALLS_PER_SESSION} AI calls per browser session,
 {config.AI_CALLS_PER_DAY} a day for the whole app, small response limits, and a spend cap on the API key.
 With no key, everything still works and uses written templates instead.
+
+**Right now:** {status}
 
 **Data care:** only SKU-level totals and percentages go to Claude. No order lines, order numbers, DC names or
 retailer volumes. This is exactly what's sent for the current scenario:

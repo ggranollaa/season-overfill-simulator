@@ -2,7 +2,7 @@
 import streamlit as st
 
 from overfill import ai, charts, config
-from overfill.ui import ai_context, compute, sidebar, step_header, warehouse, week_of
+from overfill.ui import next_step, ai_context, compute, sidebar, step_header, warehouse, week_of
 from overfill.verify import check_text, summary
 
 wh = warehouse()
@@ -42,3 +42,4 @@ else:
     st.error(f"⚠ {msg}. Don't forward this until it's fixed.")
 st.caption(note or f"Written by Claude ({config.AI_MODEL}) from the model's numbers, then checked number by number.")
 st.download_button("Download brief (.txt)", text, f"{v.sku}_brief.txt", "text/plain")
+next_step("views/notes.py", "Notes and next steps  →", "the Power BI export, how Claude is used safely, and what's next.")
