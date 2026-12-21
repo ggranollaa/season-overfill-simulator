@@ -3,10 +3,15 @@ import streamlit as st
 
 st.set_page_config(page_title="Season Overfill Simulator", page_icon="📦", layout="wide")
 
-nav = st.navigation([
-    st.Page("views/planner.py", title="Scenario Planner", icon="📊", default=True),
-    st.Page("views/brief.py", title="Stakeholder Brief", icon="📝"),
-    st.Page("views/health.py", title="Forecast Health", icon="🩺"),
-    st.Page("views/export_page.py", title="Power BI Export", icon="📤"),
-])
+nav = st.navigation({
+    "Plan the decision": [
+        st.Page("views/step1_before.py", title="1. Before you decide", icon="🔍", default=True),
+        st.Page("views/step2_planner.py", title="2. Scenario planner", icon="📊"),
+        st.Page("views/step3_decide.py", title="3. Decide", icon="✅"),
+        st.Page("views/step4_explain.py", title="4. Explain to stakeholders", icon="📝"),
+    ],
+    "More": [
+        st.Page("views/notes.py", title="Notes and next steps", icon="📎"),
+    ],
+})
 nav.run()
