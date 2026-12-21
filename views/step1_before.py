@@ -2,7 +2,7 @@
 import pandas as pd
 import streamlit as st
 
-from overfill import charts, connectors
+from overfill import charts, connectors, theme
 from overfill.ui import next_step, compute, current_rules, fmt_week, sidebar, step_header, warehouse
 
 wh = warehouse()
@@ -13,9 +13,9 @@ step_header(1, "Before you decide",
             "Orders are above forecast. Is that real demand we should chase, or something that will fade?")
 
 # ---- the answer first
-ICONS = {"Real demand trend": "🟢", "Retailer stocking up": "🟠", "Demand below plan": "🔵", "On track": "⚪"}
 t = v.trend
-st.subheader(f"{ICONS.get(t['flag'], '')} {v.spec.description}: {t['flag']}")
+st.markdown(f"### {v.spec.description} &nbsp; {theme.pill(theme.FLAG_STATUS.get(t['flag'], 'neutral'), t['flag'])}",
+            unsafe_allow_html=True)
 c = st.columns(3)
 c[0].metric("Orders vs plan", f"{t['order_bias']:+.1%}", help="Last 3 weeks of orders plus the next booked weeks.")
 c[1].metric("Shoppers (POS) vs plan", f"{t['pos_bias']:+.1%}",
@@ -56,7 +56,7 @@ df = pd.DataFrame(rows)
 st.plotly_chart(charts.orders_vs_pos(df), use_container_width=True)
 st.markdown(
     "**How to read it:** both bars up (the 150-gallon deck box) means shoppers really are buying more, so "
-    "overfilling is worth it. Only the orange bar up (the storage shed) means the retailer is filling its stores. "
+    "overfilling is worth it. Only the teal orders bar up (the storage shed) means the retailer is filling its stores. "
     "Overfilling just moves our stock onto their shelves, so hold at 100% even if supply could cover more."
 )
 
@@ -65,7 +65,7 @@ st.caption("Season to date. Accuracy is measured against orders, not shipments, 
            "our own fill decision.")
 st.dataframe(pd.DataFrame({
     "SKU": df.SKU, "Product": df.Product,
-    "Flag": [f"{ICONS.get(f, '')} {f}" for f in df.Flag],
+    "Flag": df.Flag,
     "MAPE": [f"{x:.1%}" for x in df.MAPE], "WAPE": [f"{x:.1%}" for x in df.WAPE],
     "Bias": [f"{x:+.1%}" for x in df.Bias], "Fill rate": [f"{x:.1%}" for x in df["Fill rate"]],
     "OTIF": [f"{x:.0%}" for x in df.OTIF], "Recommended fill": [f"{x:.1%}" for x in df["Recommended fill"]],
