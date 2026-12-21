@@ -1,6 +1,7 @@
 """Shared Streamlit pieces: the per-visitor warehouse, the sidebar, and one place that runs all the math."""
 from __future__ import annotations
 
+import re
 import tempfile
 import uuid
 from dataclasses import dataclass
@@ -9,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from . import ai, config, connectors
+from . import ai, config, connectors, theme
 from .allocation import AllocationRules, min_fill_required
 from .data import generator as g
 from .data.warehouse import Warehouse
@@ -19,8 +20,6 @@ from .promo import promo_lift
 from .scenario import ScenarioResult, compare_fills, run_scenario, safe_fill_pct
 from .state import SkuBundle, build_state
 
-# Colors (validated categorical slots from the reference palette; gray for the plan)
-BLUE, BLUE_LIGHT, ORANGE, GRAY, RED, GREEN = "#257de0", "#9cc3f0", "#f47230", "#8a8a8a", "#d93a3b", "#008a17"
 
 
 STEPS = {1: "Before you decide", 2: "Scenario planner", 3: "Decide", 4: "Explain to stakeholders"}
@@ -144,30 +143,19 @@ def compute(wh: Warehouse, sku: str, fill: float, rules: AllocationRules) -> Vie
 
 def _set_fill(sku: str, value: float) -> None:
     _fills()[sku] = value
-    st.session_state[f"fill_slider_{sku}"] = round(value * 100, 1)
 
 
-SIDEBAR_CSS = """
-<style>
-/* compact sidebar so every control fits on screen without scrolling */
-section[data-testid="stSidebar"] div[data-testid="stSidebarUserContent"] { padding-top: 0.5rem; }
-section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] { gap: 0.45rem; }
-section[data-testid="stSidebar"] hr { margin: 0.3rem 0; }
-div[data-testid="stSidebarHeader"] { height: 1.5rem; min-height: 1.5rem; padding: 0.25rem 1rem; }
-div[data-testid="stSidebarNav"] { padding-top: 0; }
-div[data-testid="stSidebarNav"] a { padding-top: 0.1rem; padding-bottom: 0.1rem; min-height: 1.8rem; }
-div[data-testid="stSidebarNav"] header, div[data-testid="stNavSectionHeader"] { padding-top: 0.2rem; margin-top: 0.2rem; }
-div[data-testid="stSidebarNavSeparator"] { margin-top: 0.3rem; margin-bottom: 0.3rem; }
-section[data-testid="stSidebar"] button[kind] { padding: 0.15rem 0.4rem; min-height: 2rem; }
-/* the "Next step" box at the bottom of each page */
-.st-key-next_step { background: #eaf2fc; border: 2px solid #257de0; border-radius: 12px; padding: 1rem 1.25rem; }
-.st-key-next_step a[data-testid="stPageLink-NavLink"] { background: #257de0; border-radius: 10px;
-    padding: 0.8rem 1.4rem; justify-content: center; }
-.st-key-next_step a[data-testid="stPageLink-NavLink"]:hover { background: #1b63b5; }
-.st-key-next_step a[data-testid="stPageLink-NavLink"] p,
-.st-key-next_step a[data-testid="stPageLink-NavLink"] span { color: white !important; font-size: 1.2rem; font-weight: 600; }
-</style>
-"""
+def _slider_changed(sku: str, key: str) -> None:
+    _fills()[sku] = st.session_state[key] / 100
+
+
+
+
+def tile(col, level: str, status: str, title: str, body: str) -> None:
+    """A headline card: status pill, a short title, one or two sentences (markdown bold allowed)."""
+    body = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", body)
+    col.markdown(f'<div class="tile">{theme.pill(level, status)}<h4>{title}</h4><p>{body}</p></div>',
+                 unsafe_allow_html=True)
 
 
 def next_step(page: str, label: str, blurb: str) -> None:
@@ -180,7 +168,7 @@ def next_step(page: str, label: str, blurb: str) -> None:
 
 def sidebar(wh: Warehouse, show_fill: bool = True) -> tuple[str, float, AllocationRules]:
     """SKU picker on every page; the fill % controls only where they change the page (Steps 2-4)."""
-    st.markdown(SIDEBAR_CSS, unsafe_allow_html=True)
+    st.markdown(theme.APP_CSS, unsafe_allow_html=True)
     skus = connectors.get_skus(wh)
     labels = {r.sku: f"{r.sku} · {r.description}" for r in skus.itertuples()}
     k = wh.current_week
@@ -194,11 +182,12 @@ def sidebar(wh: Warehouse, show_fill: bool = True) -> tuple[str, float, Allocati
         if show_fill:
             safe = safe_fill_pct(build_state(wh, sku).state)
             key = f"fill_slider_{sku}"
-            if key not in st.session_state:
-                st.session_state[key] = round(fills[sku] * 100, 1)
-            pct = st.slider("Fill % of forecast", 90.0, 125.0, step=0.1, key=key, format="%.1f%%",
-                            help="Ship up to this % of forecast each remaining week, never more than was ordered.")
-            fills[sku] = pct / 100
+            # `fills` is the source of truth. Streamlit treats a widget on a new page as a new widget, so we
+            # set the slider from `fills` on every run and copy changes back in a callback.
+            st.session_state[key] = round(fills[sku] * 100, 1)
+            st.slider("Fill % of forecast", 90.0, 125.0, step=0.1, key=key, format="%.1f%%",
+                      on_change=_slider_changed, args=(sku, key),
+                      help="Ship up to this % of forecast each remaining week, never more than was ordered.")
             cols = st.columns(4)
             for col, v in zip(cols, [1.0, 1.05, 1.10, 1.18]):
                 col.button(f"{v * 100:.0f}", key=f"q{v}_{sku}", on_click=_set_fill, args=(sku, v),

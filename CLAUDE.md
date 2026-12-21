@@ -104,7 +104,8 @@ Tables (`overfill/data/warehouse.py`): `sap_orders`, `pos_sales`, `inventory_sna
 - `overfill/decisions.py`: S&OP decision log
 - `overfill/export.py`: Power BI-ready tables
 - `overfill/ui.py`: shared Streamlit pieces (per-visitor warehouse, sidebar, `compute()`, the AI context)
-- `overfill/charts.py`: Plotly charts shared by the pages
+- `overfill/theme.py`: the look (navy/slate with a teal accent, Inter); every color, status pill and page style
+- `overfill/charts.py`: Plotly charts shared by the pages (plan gray dashed, orders teal, supply navy)
 - `streamlit_app.py`, `views/`: entry point and the guided flow: Step 1 Before you decide, Step 2 Scenario planner, Step 3 Decide, Step 4 Explain to stakeholders, then Notes and next steps
 
 ## Working rules
