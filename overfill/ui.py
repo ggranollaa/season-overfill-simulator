@@ -23,8 +23,20 @@ from .state import SkuBundle, build_state
 BLUE, BLUE_LIGHT, ORANGE, GRAY, RED, GREEN = "#257de0", "#9cc3f0", "#f47230", "#8a8a8a", "#d93a3b", "#008a17"
 
 
+STEPS = {1: "Before you decide", 2: "Scenario planner", 3: "Decide", 4: "Explain to stakeholders"}
+
+
 def setup_page(title: str) -> None:
     """Page config is set once in streamlit_app.py; kept as a hook for per-page setup."""
+
+
+def step_header(n: int | None, title: str, question: str) -> None:
+    """'Step 2 of 4' trail, the page title, and the one question this page answers."""
+    if n:
+        trail = "  →  ".join(f"**{i}. {t}**" if i == n else f"{i}. {t}" for i, t in STEPS.items())
+        st.caption(trail)
+    st.title(title)
+    st.markdown(f"*{question}*")
 
 
 # ---------------------------------------------------------------- warehouse per visitor
@@ -163,8 +175,7 @@ def sidebar(wh: Warehouse) -> tuple[str, float, AllocationRules]:
                         help="Ship up to this % of forecast each remaining week, never more than was ordered.")
         fills[sku] = pct / 100
 
-        st.divider()
-        buyer_priorities(wh)
+        st.caption(f"Buyer rule: {current_rules().describe()} (change it in Step 3)")
 
         st.divider()
         st.markdown("**Weekly data refresh**")
@@ -194,18 +205,17 @@ MODE_LABELS = {
 
 
 def buyer_priorities(wh: Warehouse) -> None:
-    st.markdown("**Buyer priorities** (who gets product when it's short)")
     retailers = connectors.get_retailers(wh)
     names = retailers.retailer.tolist()
     channels = dict(zip(retailers.retailer, retailers.channel))
     rules = current_rules()
-    st.caption(f"Now: {rules.describe()}")
+    st.markdown(f"**Rule in use:** {rules.describe()}")
 
-    with st.expander("Say it in plain English", expanded=False):
+    with st.expander("Say it in plain English", expanded=True):
         txt = st.text_area("Priorities", key="priority_text", label_visibility="collapsed",
                            placeholder="Keep Northstar at 98%, then maximize OTIF for everyone else",
                            height=80)
-        if st.button("Turn into rules", use_container_width=True) and txt.strip():
+        if st.button("Turn into rules") and txt.strip():
             with st.spinner("Reading your priorities..."):
                 new, summary, problems, note = ai.parse_priorities(txt, names)
             st.session_state.pending_rules = (new, summary, problems, note)
@@ -217,7 +227,7 @@ def buyer_priorities(wh: Warehouse) -> None:
                 st.warning(p)
             if note:
                 st.caption(note)
-            c1, c2 = st.columns(2)
+            c1, c2, _ = st.columns([1, 1, 4])
             if c1.button("Apply", type="primary", use_container_width=True):
                 st.session_state.rules = new
                 st.session_state.pop("pending_rules")
@@ -230,15 +240,16 @@ def buyer_priorities(wh: Warehouse) -> None:
         mode = st.radio("Split the rest by", list(MODE_LABELS), format_func=MODE_LABELS.get,
                         index=list(MODE_LABELS).index(rules.mode), key="mode_radio")
         mins = {}
-        for n in names:
-            v = st.number_input(f"{n} ({channels[n]}) minimum fill %", 0, 100,
-                                int(round(rules.minimums.get(n, 0) * 100)), step=1, key=f"min_{n}")
+        cols = st.columns(len(names))
+        for col, n in zip(cols, names):
+            v = col.number_input(f"{n} ({channels[n]}) min fill %", 0, 100,
+                                 int(round(rules.minimums.get(n, 0) * 100)), step=1, key=f"min_{n}")
             if v > 0:
                 mins[n] = v / 100
         rank = rules.rank or names
         if mode == "priority":
             rank = st.multiselect("Rank (first gets filled first)", names, default=rank, key="rank_ms")
-        if st.button("Apply manual rules", use_container_width=True):
+        if st.button("Apply manual rules"):
             st.session_state.rules = AllocationRules(mode, mins, rank if mode == "priority" else [])
             st.rerun()
 

@@ -42,9 +42,15 @@ class SeasonState:
 
     @property
     def order_book_end(self) -> int:
-        """Last week with open orders on the books (current_week if none)."""
-        future = [w for w in self.open_orders if w > self.current_week]
-        return max(future) if future else self.current_week
+        """Last week of the unbroken run of open orders after today (current_week if none).
+
+        Orders booked further out (e.g. a July 4th promo) still count as expected orders,
+        but the "needed rate" question is asked about the gap after the regular order book.
+        """
+        w = self.current_week
+        while (w + 1) in self.open_orders:
+            w += 1
+        return w
 
 
 @dataclass

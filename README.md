@@ -23,7 +23,7 @@ The idea comes from a real situation from my seasonal supply chain work. Orders 
 
 ## The problem
 
-A seasonal SKU has a fixed amount of supply. Mid-season, a big-box retailer runs an unplanned promo and orders jump to about 118% of forecast. Filling more now feels like good service, but it uses supply faster:
+A seasonal SKU has a fixed amount of supply, and the season ends with a big July 4th sale that marketing has already committed to. Early in the season, a big-box retailer runs an unplanned promo and orders jump to about 118% of forecast. Filling more now feels like good service, but it uses supply faster:
 
 - the season can end early, so a promo that marketing already committed to (here, July 4th) has no product, and
 - the next season can't start early, because its supply hasn't landed yet.
@@ -37,7 +37,7 @@ Pick a SKU and a **fill %** (how much of forecast we're willing to ship when ord
 1. **When supply runs out** if we keep shipping the weekly plan, and whether the July 4th promo is covered.
 2. **The weekly rate needed** after the order book to make supply last the full season.
 3. **The gap to next season:** empty weeks before fall supply lands.
-4. **The highest safe fill %**: the most we can fill and still cover the season (about 107% in the demo).
+4. **The highest safe fill %**: the most we can fill and still cover the season, including the July 4th sale (107.3% in the demo; at 118% the deck box runs out at the start of the July 4th week).
 5. **Dollars at risk** for each fill option: lost margin, retailer OTIF fines, leftover stock cost, and promo spend at risk.
 6. **Buyer priorities:** who gets product when it's short (fair share, maximize OTIF, ranked, plus minimum fill rates for key accounts), with per-buyer fill rate and OTIF. Priorities can be typed in plain English ("keep Northstar at 98%, maximize OTIF for everyone else"). Claude turns that into rules, which are shown back for you to confirm.
 7. **Is the surge real?** It splits the order surge into baseline demand vs promo lift, and flags each SKU by comparing orders with consumer POS sales:
@@ -45,14 +45,17 @@ Pick a SKU and a **fill %** (how much of forecast we're willing to ship when ord
    - **Retailer stocking up** (orders up, shoppers flat): hold at 100%, even if supply could cover more.
 8. **Season-to-date measures:** MAPE, WAPE, forecast bias, fill rate, OTIF, weeks of supply, sell-through.
 
-### Pages
+### Pages: a guided flow
 
-| Page | For | What's on it |
-|---|---|---|
-| Scenario Planner | Planners | Fill slider, runout chart, side-by-side fill options with dollars, buyer outcomes, promo lift, measures |
-| Stakeholder Brief | Marketing and sales | A three-sentence brief by Claude with a **verified** badge, a one-picture view, the S&OP decision log, and a what-if chat |
-| Forecast Health | Planning leads | Every SKU's accuracy, service and trend flag |
-| Power BI Export | Report users | Star-schema CSVs of every scenario, measure and flag (**not yet tested in Power BI**, built on a Mac) |
+| Step | Page | Answers | What's on it |
+|---|---|---|---|
+| 1 | Before you decide | Is the extra demand real? | Trend flag, order inflation (baseline vs promo lift), orders vs shoppers for every SKU, forecast health (MAPE, WAPE, bias, fill rate, OTIF) |
+| 2 | Scenario planner | What does each fill % do to the season? | Headline numbers, weekly chart, fill options side by side with dollars at risk, SKU measures, weekly detail |
+| 3 | Decide | Who gets the product, and what are we committing to? | Buyer priorities (plain English or manual), per-buyer fill rate and OTIF, conflict check, what-if chat, S&OP decision log |
+| 4 | Explain to stakeholders | What do marketing and sales need to know? | Three headline cards, one overall chart, the brief from Claude with a **verified** badge |
+| | Notes and next steps | How does it fit and what's next? | Power BI export (**not yet tested in Power BI**), how Claude is used, data care, assumptions and precautions, next steps |
+
+The SKU and fill % sit in the sidebar, so your choice follows you through the steps.
 
 **Pull latest week** in the sidebar ships next week's orders at your chosen fill % and buyer rules, then loads the new week's orders, POS and inventory through the connectors. Everything recalculates.
 
@@ -80,13 +83,13 @@ The business rules, formulas and assumptions are in [`CLAUDE.md`](CLAUDE.md). Th
 
 - **Hand-calculated tests** (`tests/`, run with `pytest`): every formula is checked against numbers worked out on paper first. For example: plan 100,000 over 10 weeks, and week 1 ships 20,000, so supply runs out after week 9, and the remaining weeks need 80,000 ÷ 9 = 8,889 a week. There are also cases for 105% fill, under-filling, the safe-fill finder, MAPE/WAPE/bias, OTIF and every allocation rule.
 - **Writing tests caught an ambiguity:** the first hand-calculated test assumed under-filling only applied to the promo weeks, but the code applied it to every remaining week. The rule was settled (fill % caps every remaining week), written into `CLAUDE.md`, and the test was corrected.
-- **Story tests** (`tests/test_story.py`) pin the demo numbers (118% orders, 107% safe fill, runout in week 14) and check that inventory reconciles (DC stock = received − shipped).
+- **Story tests** (`tests/test_story.py`) pin the demo numbers (118% orders, the July 4th spike, 107.3% safe fill, 118% running out at the start of the July 4th week, safe fill having the lowest dollars at risk) and check that inventory reconciles (DC stock = received − shipped).
 - **AI output check:** every number and date in Claude's brief is pulled out and matched against the values Python computed. The brief shows **Verified**, or names the numbers that don't match.
 - **Click-through test** of every page in a headless browser.
 
 ## Data care
 
-Only SKU-level totals and percentages go to Claude. No order lines, order numbers, DC names or retailer volumes leave the app. The Stakeholder Brief page shows exactly what was sent ("What we sent to Claude").
+Only SKU-level totals and percentages go to Claude. No order lines, order numbers, DC names or retailer volumes leave the app. The "How Claude is used" tab on Notes and next steps shows exactly what is sent for the current scenario.
 
 ## Model choice
 
@@ -126,7 +129,8 @@ The AI features need a Claude API key. Copy `.streamlit/secrets.toml.example` to
 
 ```
 streamlit_app.py        entry point and navigation
-views/                  the four pages
+views/                  step pages + notes
+overfill/charts.py      shared charts
 overfill/scenario.py    runout, needed rate, safe fill (pure math)
 overfill/allocation.py  buyer priorities
 overfill/measures.py    MAPE, WAPE, bias, OTIF, weeks of supply, sell-through, trend rules

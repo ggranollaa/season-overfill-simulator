@@ -20,6 +20,8 @@ MEMORIAL_DAY_WEEK = 12
 # Beyond the order book we assume orders = forecast (the plan holds).
 ORDER_BOOK_END_WEEK = MEMORIAL_DAY_WEEK
 MIN_ORDER_HORIZON = 4  # retailers always have at least 4 weeks of open orders
+# July 4th promo: retailers book these orders up front, so they are on the order book from the start.
+JULY4_ORDER_WEEKS = (15, 16)  # promo load-in week + promo week
 
 DEMO_START_WEEK = 2  # the app opens at the end of week 2, as week 3 orders arrive
 
