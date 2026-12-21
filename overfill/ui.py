@@ -147,53 +147,78 @@ def _set_fill(sku: str, value: float) -> None:
     st.session_state[f"fill_slider_{sku}"] = round(value * 100, 1)
 
 
-def sidebar(wh: Warehouse) -> tuple[str, float, AllocationRules]:
+SIDEBAR_CSS = """
+<style>
+/* compact sidebar so every control fits on screen without scrolling */
+section[data-testid="stSidebar"] div[data-testid="stSidebarUserContent"] { padding-top: 0.5rem; }
+section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] { gap: 0.45rem; }
+section[data-testid="stSidebar"] hr { margin: 0.3rem 0; }
+div[data-testid="stSidebarHeader"] { height: 1.5rem; min-height: 1.5rem; padding: 0.25rem 1rem; }
+div[data-testid="stSidebarNav"] { padding-top: 0; }
+div[data-testid="stSidebarNav"] a { padding-top: 0.1rem; padding-bottom: 0.1rem; min-height: 1.8rem; }
+div[data-testid="stSidebarNav"] header, div[data-testid="stNavSectionHeader"] { padding-top: 0.2rem; margin-top: 0.2rem; }
+div[data-testid="stSidebarNavSeparator"] { margin-top: 0.3rem; margin-bottom: 0.3rem; }
+section[data-testid="stSidebar"] button[kind] { padding: 0.15rem 0.4rem; min-height: 2rem; }
+/* the "Next step" box at the bottom of each page */
+.st-key-next_step { background: #eaf2fc; border: 2px solid #257de0; border-radius: 12px; padding: 1rem 1.25rem; }
+.st-key-next_step a[data-testid="stPageLink-NavLink"] { background: #257de0; border-radius: 10px;
+    padding: 0.8rem 1.4rem; justify-content: center; }
+.st-key-next_step a[data-testid="stPageLink-NavLink"]:hover { background: #1b63b5; }
+.st-key-next_step a[data-testid="stPageLink-NavLink"] p,
+.st-key-next_step a[data-testid="stPageLink-NavLink"] span { color: white !important; font-size: 1.2rem; font-weight: 600; }
+</style>
+"""
+
+
+def next_step(page: str, label: str, blurb: str) -> None:
+    """Big, boxed button to the next step, so the flow is hard to miss."""
+    st.write("")
+    with st.container(key="next_step"):
+        st.markdown(f"**Up next:** {blurb}")
+        st.page_link(page, label=label, use_container_width=True)
+
+
+def sidebar(wh: Warehouse, show_fill: bool = True) -> tuple[str, float, AllocationRules]:
+    """SKU picker on every page; the fill % controls only where they change the page (Steps 2-4)."""
+    st.markdown(SIDEBAR_CSS, unsafe_allow_html=True)
     skus = connectors.get_skus(wh)
     labels = {r.sku: f"{r.sku} · {r.description}" for r in skus.itertuples()}
+    k = wh.current_week
     with st.sidebar:
-        st.markdown(f"**{config.COMPANY}** · {config.SEASON} season")
-        k = wh.current_week
-        st.caption(f"Actuals through {fmt_week(k)} · fictional demo data")
         st.session_state.setdefault("sku", g.HERO_SKU)
-        sku = st.selectbox("SKU", list(labels), format_func=labels.get, key="sku")
+        sku = st.selectbox(f"SKU · actuals through week {k}", list(labels), format_func=labels.get, key="sku",
+                           help=f"{config.COMPANY} is a fictional brand; all data is made up.")
 
-        b = build_state(wh, sku)
-        safe = safe_fill_pct(b.state)
         fills = _fills()
         fills.setdefault(sku, 1.0)
-        key = f"fill_slider_{sku}"
-        if key not in st.session_state:
-            st.session_state[key] = round(fills[sku] * 100, 1)
-        st.markdown("**Fill % of forecast**")
-        for row in ([1.0, 1.05], [1.10, 1.18]):
-            cols = st.columns(2)
-            for col, v in zip(cols, row):
-                col.button(f"{v:.0%}", key=f"q{v}_{sku}", on_click=_set_fill, args=(sku, v), use_container_width=True)
-        st.button(f"Highest safe: {safe:.1%}", key=f"safe_{sku}", on_click=_set_fill, args=(sku, safe),
-                  use_container_width=True, type="primary")
-        pct = st.slider("Fill %", 90.0, 125.0, step=0.1, key=key, label_visibility="collapsed", format="%.1f%%",
-                        help="Ship up to this % of forecast each remaining week, never more than was ordered.")
-        fills[sku] = pct / 100
-
-        st.caption(f"Buyer rule: {current_rules().describe()} (change it in Step 3)")
+        if show_fill:
+            safe = safe_fill_pct(build_state(wh, sku).state)
+            key = f"fill_slider_{sku}"
+            if key not in st.session_state:
+                st.session_state[key] = round(fills[sku] * 100, 1)
+            pct = st.slider("Fill % of forecast", 90.0, 125.0, step=0.1, key=key, format="%.1f%%",
+                            help="Ship up to this % of forecast each remaining week, never more than was ordered.")
+            fills[sku] = pct / 100
+            cols = st.columns(4)
+            for col, v in zip(cols, [1.0, 1.05, 1.10, 1.18]):
+                col.button(f"{v * 100:.0f}", key=f"q{v}_{sku}", on_click=_set_fill, args=(sku, v),
+                           use_container_width=True, help=f"Set fill to {v:.0%}")
+            st.button(f"Highest safe: {safe:.1%}", key=f"safe_{sku}", on_click=_set_fill, args=(sku, safe),
+                      use_container_width=True, type="primary")
 
         st.divider()
-        st.markdown("**Weekly data refresh**")
+        c1, c2 = st.columns(2)
         disabled = k >= config.SEASON_WEEKS
-        if st.button("Pull latest week", use_container_width=True, disabled=disabled,
+        if c1.button("Pull next week", use_container_width=True, disabled=disabled,
                      help="Ships next week's orders at your chosen fill % and buyer rules, then loads that week's "
                           "orders, POS and inventory from the source connectors."):
             policy = {s: (f, current_rules()) for s, f in fills.items()}
             wh.advance_week(policy)
             st.toast(f"Loaded {fmt_week(wh.current_week)} from SAP, POS and inventory connectors.")
             st.rerun()
-        if st.button("Reset demo to week 2", use_container_width=True):
+        if c2.button("Reset demo", use_container_width=True, help="Back to the end of week 2."):
             reset_warehouse()
             st.rerun()
-        if ai.ai_available():
-            st.caption(f"Claude ({config.AI_MODEL}) · {ai.calls_left()} AI calls left this session")
-        else:
-            st.caption("No Claude API key: AI features use built-in templates.")
     return sku, fills[sku], current_rules()
 
 

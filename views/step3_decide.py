@@ -4,8 +4,8 @@ import streamlit as st
 
 from overfill import ai
 from overfill.decisions import log_decision, read_log
-from overfill.ui import (ai_context, buyer_priorities, compute, current_rules, scenario_tool, sidebar, step_header,
-                         warehouse)
+from overfill.ui import (ai_context, buyer_priorities, compute, current_rules, next_step, scenario_tool, sidebar,
+                         step_header, warehouse)
 
 wh = warehouse()
 sku, fill, _ = sidebar(wh)
@@ -84,4 +84,4 @@ log = read_log(wh)
 if not log.empty:
     st.dataframe(log, hide_index=True, use_container_width=True)
     st.download_button("Download decision log (CSV)", log.to_csv(index=False), "sop_decision_log.csv", "text/csv")
-st.page_link("views/step4_explain.py", label="Next: Step 4 · Explain to stakeholders →")
+next_step("views/step4_explain.py", "Step 4 · Explain to stakeholders  →", "the one-page story for marketing and sales.")

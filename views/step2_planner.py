@@ -3,7 +3,7 @@ import pandas as pd
 import streamlit as st
 
 from overfill import charts, config
-from overfill.ui import compute, fmt_week, sidebar, step_header, warehouse, week_of
+from overfill.ui import next_step, compute, fmt_week, sidebar, step_header, warehouse, week_of
 
 wh = warehouse()
 sku, fill, rules = sidebar(wh)
@@ -94,4 +94,4 @@ with st.expander("Weekly detail"):
         "Orders": wk.orders.round(0), "Shipped": wk.shipped.round(0), "Unfilled": wk.unfilled.round(0),
         "Supply left": wk.supply_left.round(0),
     }), hide_index=True, use_container_width=True)
-st.page_link("views/step3_decide.py", label="Next: Step 3 · Decide →")
+next_step("views/step3_decide.py", "Step 3 · Decide  →", "choose who gets the product and record the decision.")

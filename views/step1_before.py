@@ -3,10 +3,10 @@ import pandas as pd
 import streamlit as st
 
 from overfill import charts, connectors
-from overfill.ui import compute, current_rules, fmt_week, sidebar, step_header, warehouse
+from overfill.ui import next_step, compute, current_rules, fmt_week, sidebar, step_header, warehouse
 
 wh = warehouse()
-sku, fill, rules = sidebar(wh)
+sku, fill, rules = sidebar(wh, show_fill=False)
 v = compute(wh, sku, fill, rules)
 
 step_header(1, "Before you decide",
@@ -85,4 +85,4 @@ with st.expander("All measures and flag rules"):
         "- **Real demand trend:** orders 8%+ and POS 5%+ above plan. **Retailer stocking up:** orders 8%+ above "
         "plan, POS under 3%. **Demand below plan:** orders 8%+ and POS 5%+ below plan."
     )
-st.page_link("views/step2_planner.py", label="Next: Step 2 · Scenario planner →")
+next_step("views/step2_planner.py", "Step 2 · Scenario planner  →", "see what each fill % does to the season.")
