@@ -17,7 +17,8 @@ It also splits short supply across buyers (**allocation priorities**) and flags 
 ## Business rules (the definitions the code must follow)
 
 - **Fill %** is a cap on every remaining week: ship `min(orders, fill % x forecast)`. 105% means "up to 5% over forecast, never more than was ordered." Below 100% rations every remaining week, not only the promo weeks.
-- **Expected orders:** the open order book (SAP open order lines) where it exists. Beyond the order book we assume orders = forecast (the plan holds).
+- **Expected orders:** the open order book (SAP open order lines) where it exists. Beyond the order book we assume orders = forecast (the plan holds). July 4th promo orders (weeks 15-16) are booked early, so they are on the book from the start.
+- **Order book end** (for the needed rate) = the last week of the unbroken run of open orders after today, so early-booked promo weeks don't hide the gap.
 - **Season supply** = starting DC stock + all of this season's purchase orders (SS27). Assumption: in-season POs arrive before they are needed (no timing check).
 - **Elapsed weeks** use actual shipments. The fill % only affects future weeks.
 - **Runout week** is fractional: 13.84 means supply runs out 84% of the way through week 14. `stockout_week` = the week supply first runs short (`floor(runout) + 1`).
@@ -80,10 +81,10 @@ Prices, costs and OTIF fine rates live in `data/generator.py`. Dollars at risk (
 
 "Evergrove Outdoor" is a made-up brand. SKUs, retailers and numbers are invented. Do not add real company data.
 
-- Season SS27: 16 weeks, week 1 = Mon Mar 15 2027, week 12 = Memorial Day, week 16 = Jun 28 - Jul 4 (July 4th promo). Fall (FW27) supply lands week 18.
+- Season SS27: 16 weeks, week 1 = Mon Mar 15 2027, week 12 = Memorial Day, week 15 = July 4th retailer load-in, week 16 = Jun 28 - Jul 4 (July 4th sale). The plan spikes back to Memorial Day levels for the sale. Fall (FW27) supply lands week 18.
 - The demo opens at the end of week 2, as week 3 orders arrive.
-- Hero SKU `EG-DB150` (150-gal deck box), supply 186,400: Northstar Home runs an unplanned promo from week 3, so total orders run about 118% of forecast through Memorial Day. Consumer sales are up too. Highest safe fill is about 107%. At 118% the deck box runs out in week 14.
-- Contrast SKU `EG-SH64` (storage shed): Northstar orders up 40% (store load-in), consumer sales flat, so the flag says don't overfill even though supply could cover about 110%.
+- Hero SKU `EG-DB150` (150-gal deck box), supply 186,400: Northstar Home runs an unplanned promo from week 3, so total orders run about 118% of forecast through Memorial Day. Consumer sales are up too, and July 4th orders are booked 10% over plan. Highest safe fill is 107.3%. At 110% it runs short late in the July 4th week (about 2,300 planned units). At 118% it runs out at the start of the July 4th week (about 11,700 planned units uncovered).
+- Contrast SKU `EG-SH64` (storage shed): Northstar orders up 40% (store load-in), consumer sales flat, so the flag says don't overfill even though supply could cover about 112%.
 - `tests/test_story.py` pins these numbers. If you change the generator, run it.
 
 Tables (`overfill/data/warehouse.py`): `sap_orders`, `pos_sales`, `inventory_snapshot`, `inbound_po`, `season_plan`, `dim_sku`, `dim_retailer`, `decision_log`, `meta`. One connector per source in `overfill/connectors.py`. In production only the connector bodies change.
@@ -103,7 +104,8 @@ Tables (`overfill/data/warehouse.py`): `sap_orders`, `pos_sales`, `inventory_sna
 - `overfill/decisions.py`: S&OP decision log
 - `overfill/export.py`: Power BI-ready tables
 - `overfill/ui.py`: shared Streamlit pieces (per-visitor warehouse, sidebar, `compute()`, the AI context)
-- `streamlit_app.py`, `views/`: Streamlit entry point and the four pages
+- `overfill/charts.py`: Plotly charts shared by the pages
+- `streamlit_app.py`, `views/`: entry point and the guided flow: Step 1 Before you decide, Step 2 Scenario planner, Step 3 Decide, Step 4 Explain to stakeholders, then Notes and next steps
 
 ## Working rules
 
