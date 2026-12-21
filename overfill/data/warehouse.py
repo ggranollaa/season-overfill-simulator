@@ -99,7 +99,7 @@ class Warehouse:
             booked = {r[0] for r in con.execute("SELECT DISTINCT sku || '|' || requested_week FROM sap_orders")}
             rows = []
             for s in g.SKUS:
-                for w in range(1, horizon + 1):
+                for w in sorted(set(range(1, horizon + 1)) | set(config.JULY4_ORDER_WEEKS)):
                     if f"{s.sku}|{w}" in booked:
                         continue
                     for ln in g.truth_order_lines(s.sku, w):

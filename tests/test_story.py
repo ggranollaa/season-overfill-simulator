@@ -27,15 +27,36 @@ def test_hero_safe_fill_about_107(wh):
     assert safe_fill_pct(build_state(wh, "EG-DB150").state) == pytest.approx(1.07, abs=0.005)
 
 
-def test_hero_fill_118_runs_out_in_week_14(wh):
+def test_hero_july4_spike_is_in_plan_and_orders(wh):
+    s = build_state(wh, "EG-DB150").state
+    assert s.forecast[16] > 1.8 * s.forecast[14]  # promo week spikes back to Memorial Day levels
+    assert 15 in s.open_orders and 16 in s.open_orders  # July 4th orders are booked early
+
+
+def test_hero_fill_118_runs_out_at_start_of_july4_week(wh):
     r = run_scenario(build_state(wh, "EG-DB150").state, 1.18)
-    assert r.stockout_week == 14
-    assert not r.covers_season
+    assert r.stockout_week == config.JULY4_PROMO_WEEK
+    assert r.runout_week < 15.35  # gone in the first days of the promo week
+    assert r.plan_units_uncovered > 10_000
 
 
-def test_hero_fill_110_misses_july4_week(wh):
+def test_hero_fill_110_falls_short_in_july4_week(wh):
     r = run_scenario(build_state(wh, "EG-DB150").state, 1.10)
     assert r.stockout_week == config.JULY4_PROMO_WEEK
+    assert 0 < r.plan_units_uncovered < 5_000
+
+
+def test_safe_fill_has_lowest_dollars_at_risk(wh):
+    from overfill.allocation import AllocationRules
+    from overfill.finance import compare_dollars
+    from overfill.data import generator as g
+
+    b = build_state(wh, "EG-DB150")
+    safe = safe_fill_pct(b.state)
+    spec = g.SKU_BY_ID["EG-DB150"]
+    fines = {r[0]: r[4] for r in g.RETAILERS}
+    df = compare_dollars(b, [1.0, 1.05, safe, 1.10, 1.18], AllocationRules("max_otif"), spec.unit_price, spec.unit_cost, fines)
+    assert df.loc[df.total_at_risk.idxmin(), "fill_pct"] == pytest.approx(safe)
 
 
 def test_flags(wh):

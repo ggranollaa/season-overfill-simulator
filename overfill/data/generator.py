@@ -41,21 +41,21 @@ class SkuSpec:
     story: str  # what the demo uses this SKU to show
 
 
-# Seasonal curve: ramps from mid-March, peaks the week of Memorial Day (week 12),
-# tapers into summer, with a bump for the July 4th promo in week 16.
-_PATIO = (5.0, 6.2, 7.5, 8.8, 10.1, 11.2, 12.0, 12.6, 13.1, 13.8, 14.6, 15.2, 11.8, 8.6, 5.4, 5.9)
+# Seasonal curve: ramps from mid-March, peaks the week of Memorial Day (week 12), dips in
+# early June, then spikes again for the July 4th sale: retailer load-in (week 15) and the promo week (16).
+_PATIO = (5.0, 6.2, 7.5, 8.8, 10.1, 11.2, 12.0, 12.6, 13.1, 13.8, 14.6, 15.2, 11.0, 8.4, 11.5, 15.0)
 _GARDEN = (6.5, 8.4, 10.6, 12.8, 14.1, 14.6, 14.2, 13.3, 12.0, 10.6, 9.5, 8.7, 7.1, 5.9, 5.0, 4.6)
 
 SKUS = [
-    SkuSpec("EG-DB150", "150-Gal Resin Deck Box", "Deck boxes", _PATIO, 1096.0, 186_400, 89.0, 52.0,
+    SkuSpec("EG-DB150", "150-Gal Resin Deck Box", "Deck boxes", _PATIO, 1000.0, 186_400, 89.0, 52.0,
             "Hero SKU: unplanned big-box promo pushes orders ~18% over forecast; consumer sales are up too."),
-    SkuSpec("EG-SH64", "6x4 Resin Storage Shed", "Sheds", _PATIO, 310.0, 52_180, 329.0, 214.0,
+    SkuSpec("EG-SH64", "6x4 Resin Storage Shed", "Sheds", _PATIO, 310.0, 56_950, 329.0, 214.0,
             "Contrast SKU: big-box orders are up, but consumer sales are flat (retailer stocking up)."),
-    SkuSpec("EG-DB70", "70-Gal Deck Box", "Deck boxes", _PATIO, 640.0, 109_650, 59.0, 34.0,
+    SkuSpec("EG-DB70", "70-Gal Deck Box", "Deck boxes", _PATIO, 640.0, 119_200, 59.0, 34.0,
             "On track."),
-    SkuSpec("EG-BN2", "2-Seat Storage Bench", "Benches", _PATIO, 270.0, 46_050, 119.0, 71.0,
+    SkuSpec("EG-BN2", "2-Seat Storage Bench", "Benches", _PATIO, 270.0, 49_400, 119.0, 71.0,
             "Demand running below plan (excess risk)."),
-    SkuSpec("EG-CC80", "80-Qt Rolling Patio Cooler", "Coolers", _PATIO, 420.0, 71_320, 69.0, 41.0,
+    SkuSpec("EG-CC80", "80-Qt Rolling Patio Cooler", "Coolers", _PATIO, 420.0, 77_350, 69.0, 41.0,
             "Slightly above plan, within normal range."),
     SkuSpec("EG-PL3", "Raised Garden Planter", "Garden", _GARDEN, 380.0, 62_940, 45.0, 24.0,
             "Early-peaking garden curve, on track."),
@@ -73,6 +73,8 @@ def order_multiplier(sku: str, retailer: str, week: int) -> float:
         if week <= config.MEMORIAL_DAY_WEEK:  # unplanned spring promo at Northstar from week 3
             return {"Northstar Home": 1.33, "Lakeside Hardware Co-op": 1.05,
                     "Trailhead Direct": 1.11, "Pine & Porch Garden": 1.00}[retailer]
+        if week in config.JULY4_ORDER_WEEKS:  # July 4th promo orders, booked early, sized up with the trend
+            return 1.10
         return 1.03
     if sku == CONTRAST_SKU:
         if week <= 2:

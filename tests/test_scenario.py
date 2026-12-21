@@ -92,3 +92,12 @@ def test_compare_fills_is_monotonic():
     assert df.covers_season.tolist() == [True, True, True, False, False]
     runouts = df.runout_week.dropna().tolist()
     assert runouts == sorted(runouts, reverse=True)
+
+
+def test_order_book_end_is_the_unbroken_run():
+    """Orders booked far out (a July 4th promo) still count, but the 'needed rate' starts after the regular book."""
+    s = flat_state(open_orders={1: 12_000, 2: 12_000, 3: 12_000, 9: 11_000, 10: 11_000})
+    assert s.order_book_end == 3
+    r = run_scenario(s, 1.0)
+    assert r.book_end_week == 3
+    assert r.weekly.orders.iloc[8] == pytest.approx(11_000)  # week 9 uses the booked promo orders
