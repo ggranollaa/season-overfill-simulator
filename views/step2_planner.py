@@ -16,7 +16,7 @@ step_header(2, "Scenario planner",
             "July 4th sale? Move the fill % in the sidebar.")
 
 july4_ok = r.covers_season or (r.runout_week or 0) >= config.JULY4_PROMO_WEEK
-c = st.columns(5)
+c = st.columns(4)
 c[0].metric("Highest safe fill", f"{v.safe:.1%}",
             help="The most we can fill and still have product through the last planned week (July 4th sale).")
 if r.covers_season:
@@ -26,12 +26,7 @@ else:
                 delta_color="inverse", delta_arrow="off")
 c[2].metric("July 4th sale", "Covered" if july4_ok else "At risk", f"week of {week_of(config.JULY4_PROMO_WEEK)}",
             delta_color="off", delta_arrow="off")
-if r.needed_pct_after_book is not None:
-    c[3].metric("Needed rate", f"{r.needed_pct_after_book:.0%}",
-                f"{r.needed_units_after_book:,.0f} units/wk", delta_color="off", delta_arrow="off",
-                help=f"What we'd need to ship each week after week {r.book_end_week} (the end of the regular order book) to make supply last exactly "
-                     "through week 16. Over 100% means spare stock; under 100% means rationing.")
-c[4].metric("Dollars at risk", f"${v.dollars['total_at_risk']/1e6:,.2f}M",
+c[3].metric("Dollars at risk", f"${v.dollars['total_at_risk']/1e6:,.2f}M",
             help="Rest of season: lost margin + OTIF fines + leftover stock cost + July 4th promo spend at risk.")
 
 if not july4_ok:

@@ -51,22 +51,27 @@ st.subheader("3. Ask a what-if question")
 st.caption("Claude answers from the model's numbers: it calls the scenario math for anything new and never does "
            "the arithmetic itself. Try: \"What if we fill 110% instead?\" · \"Does the shed have the same problem?\"")
 chat = st.session_state.setdefault("chat", [])
-for m in chat:
-    st.chat_message(m["role"]).markdown(m["content"])
-q = st.chat_input("Ask about this scenario")
-if q:
-    st.chat_message("user").markdown(q)
-    if not ai.ai_available():
-        ans, note = "", "The chat needs a Claude API key. Everything else works without one."
-    else:
-        with st.spinner("Thinking..."):
-            ans, note = ai.chat_answer(q, chat, ai_context(v), scenario_tool(wh, rules))
-    chat.append({"role": "user", "content": q})
-    if ans:
-        chat.append({"role": "assistant", "content": ans})
-        st.chat_message("assistant").markdown(ans)
-    else:
-        st.info(note)
+# Inside a container, st.chat_input stays in this section instead of pinning to the bottom of the page.
+with st.container(border=True, key="whatif"):
+    history = st.container()
+    with history:
+        for m in chat:
+            st.chat_message(m["role"]).markdown(m["content"])
+    q = st.chat_input("Ask about this scenario")
+    if q:
+        with history:
+            st.chat_message("user").markdown(q)
+            if not ai.ai_available():
+                ans, note = "", "The chat needs a Claude API key. Everything else works without one."
+            else:
+                with st.spinner("Thinking..."):
+                    ans, note = ai.chat_answer(q, chat, ai_context(v), scenario_tool(wh, rules))
+            chat.append({"role": "user", "content": q})
+            if ans:
+                chat.append({"role": "assistant", "content": ans})
+                st.chat_message("assistant").markdown(ans)
+            else:
+                st.info(note)
 
 # ---- decision log
 st.subheader("4. Record the decision for S&OP")
